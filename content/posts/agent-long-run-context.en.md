@@ -7,20 +7,6 @@ categories: ["System Design"]
 description: "A long-running agent's cost, attention and continuity of reasoning all come down to one thing: whether the request prefix stays stable. Four principles and a context layout you can build: prefix stability, batched changes, recoverable compaction, reasoning consistency."
 ---
 
-**Contents**
-
-- [1. Three ways a long-running agent degrades](#degradation)
-- [2. Why the prefix is a contract](#contract)
-- [3. Prefix stability: zoned layout, append only](#principle-1)
-- [4. Batched changes: fewer cache invalidations](#principle-2)
-- [5. Recoverable compaction: archive, summary and lookup](#principle-3)
-- [6. Reasoning consistency: keep blocks by prefix fingerprint](#principle-4)
-- [7. Externalized task state: to-dos, status and error feedback](#orientation)
-- [8. Request parameters that are easy to get wrong](#parameters)
-- [9. What we chose not to do](#not-done)
-- [Takeaway](#summary)
-- [References](#references)
-
 An agent that runs a few turns and one that runs hundreds face different engineering problems. At a few
 turns the question is whether the model gets the task right. At hundreds it becomes: what is left in the
 context, does the model still remember the goal, how much does each turn pay for repeated input, and can
