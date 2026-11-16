@@ -10,12 +10,12 @@
 
 ## 多语言（整站双语）
 
-- **语言代码**：`zh`（默认）、`en`
-- **URL**：中文在站点根路径 `/`；英文在 **`/en/`** 前缀下
+- **语言代码**：`en`（默认）、`zh`
+- **URL**：英文在站点根路径 `/`，中文在 **`/zh/`** 前缀下
 - **内容文件命名**：`*.zh.md` / `*.en.md`（同一 basename 表示同一篇的两种语言，由 Hugo 关联）
 - **文章路径**：`content/posts/<slug>.zh.md`、`content/posts/<slug>.en.md`
 - **归档 / 搜索**：仅维护 `content/archives.zh.md`、`archives.en.md`、`search.zh.md`、`search.en.md`，勿改回单文件 `archives.md` / `search.md`
-- **站点配置**：`hugo.toml` 中 `[languages.zh]`、`[languages.en]` 分别维护描述、首页文案、菜单文案、RSS（如 `index.xml` 与 `/en/index.xml`）
+- **站点配置**：`hugo.toml` 中 `[languages.en]`、`[languages.zh]` 分别维护描述、首页文案、菜单文案、RSS（如 `/index.xml` 与 `/zh/index.xml`）
 
 新增同一主题时，**中英文成对添加**；避免只加一种语言导致另一种语言缺页。
 

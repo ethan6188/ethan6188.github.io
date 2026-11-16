@@ -2,7 +2,7 @@ baseURL = "https://ethan6188.github.io/"
 title = "Ethan's Blog"
 theme = "PaperMod"
 
-defaultContentLanguage = "zh"
+defaultContentLanguage = "en"
 defaultContentLanguageInSubdir = false
 
 enableRobotsTXT = true
@@ -44,12 +44,12 @@ pagination.pagerSize = 10
     keys = ["title", "permalink", "summary", "content"]
 
 # ---------------------------------------------------------------------------
-# 中文（默认语言，站点根路径 /）
+# 中文（/zh/ 前缀）
 # ---------------------------------------------------------------------------
 [languages.zh]
   languageName = "中文"
   languageCode = "zh-cn"
-  weight = 1
+  weight = 2
   title = "Ethan's Blog"
 
   [languages.zh.params]
@@ -69,39 +69,39 @@ pagination.pagerSize = 10
 
   [[languages.zh.params.socialIcons]]
     name = "rss"
-    url = "index.xml"
+    url = "/zh/index.xml"
 
   [[languages.zh.menu.main]]
     identifier = "posts"
     name = "文章"
-    url = "/posts/"
+    url = "/zh/posts/"
     weight = 10
 
   [[languages.zh.menu.main]]
     identifier = "archives"
     name = "归档"
-    url = "/archives/"
+    url = "/zh/archives/"
     weight = 20
 
   [[languages.zh.menu.main]]
     identifier = "search"
     name = "搜索"
-    url = "/search/"
+    url = "/zh/search/"
     weight = 30
 
   [[languages.zh.menu.main]]
     identifier = "tags"
     name = "标签"
-    url = "/tags/"
+    url = "/zh/tags/"
     weight = 40
 
 # ---------------------------------------------------------------------------
-# English（/en/ 前缀）
+# English（默认语言，站点根路径 /）
 # ---------------------------------------------------------------------------
 [languages.en]
   languageName = "English"
   languageCode = "en-us"
-  weight = 2
+  weight = 1
   title = "Ethan's Blog"
 
   [languages.en.params]
@@ -121,30 +121,30 @@ I write about **engineering practice**, **system design**, **tools & productivit
 
   [[languages.en.params.socialIcons]]
     name = "rss"
-    url = "/en/index.xml"
+    url = "/index.xml"
 
   [[languages.en.menu.main]]
     identifier = "posts"
     name = "Posts"
-    url = "/en/posts/"
+    url = "/posts/"
     weight = 10
 
   [[languages.en.menu.main]]
     identifier = "archives"
     name = "Archives"
-    url = "/en/archives/"
+    url = "/archives/"
     weight = 20
 
   [[languages.en.menu.main]]
     identifier = "search"
     name = "Search"
-    url = "/en/search/"
+    url = "/search/"
     weight = 30
 
   [[languages.en.menu.main]]
     identifier = "tags"
     name = "Tags"
-    url = "/en/tags/"
+    url = "/tags/"
     weight = 40
 
 [markup]

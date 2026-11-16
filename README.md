@@ -5,8 +5,8 @@
 
 |         | 地址                                                                 |
 | ------- | ------------------------------------------------------------------ |
-| 中文（默认）  | [https://ethan6188.github.io/](https://ethan6188.github.io/)       |
-| English | [https://ethan6188.github.io/en/](https://ethan6188.github.io/en/) |
+| English（默认） | [https://ethan6188.github.io/](https://ethan6188.github.io/) |
+| 中文 | [https://ethan6188.github.io/zh/](https://ethan6188.github.io/zh/) |
 
 
 ---
