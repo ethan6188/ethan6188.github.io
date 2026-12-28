@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="624" viewBox="0 0 600 520" role="img" aria-labelledby="title desc" font-family="-apple-system, BlinkMacSystemFont, Helvetica Neue, PingFang SC, Microsoft YaHei, Arial, sans-serif">
+  <title id="title">工具完成与结果写回</title>
+  <desc id="desc">模拟延时依次是 150、80 和 20 毫秒。C 最早完成，在下一轮模型输入中仍排第三。</desc>
+  <rect width="600" height="520" fill="#F7F7F7"/>
+  <text x="28" y="51" font-size="28" font-weight="680" fill="#191919" text-anchor="start">工具完成与结果写回</text>
+  <text x="571" y="49" font-size="16" font-weight="500" fill="#606060" text-anchor="end" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" letter-spacing="1.3">FIG. 03</text>
+  <path d="M28 75H572" stroke="#191919" stroke-width="1.5" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="28" y="116" font-size="20" font-weight="550" fill="#191919" text-anchor="start">模拟工具的设定延时</text>
+  <text x="44" y="165" font-size="22" font-weight="600" fill="#191919" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">A</text>
+  <rect x="83" y="148" width="375" height="20" rx="1.5" fill="#191919"/>
+  <text x="474" y="165" font-size="19" font-weight="500" fill="#606060" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">150 ms</text>
+  <text x="44" y="227" font-size="22" font-weight="600" fill="#191919" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">B</text>
+  <rect x="83" y="210" width="200" height="20" rx="1.5" fill="#191919"/>
+  <text x="299" y="227" font-size="19" font-weight="500" fill="#606060" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">80 ms</text>
+  <text x="44" y="289" font-size="22" font-weight="600" fill="#191919" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">C</text>
+  <rect x="83" y="272" width="50" height="20" rx="1.5" fill="#191919"/>
+  <text x="149" y="289" font-size="19" font-weight="500" fill="#606060" text-anchor="start" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">20 ms</text>
+  <path d="M28 328H572" stroke="#606060" stroke-width="0.8" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <text x="28" y="390" font-size="22" font-weight="580" fill="#191919" text-anchor="start">实时进度</text>
+  <circle cx="302" cy="383" r="26" fill="#191919" stroke="#191919" stroke-width="1.6"/>
+  <text x="302" y="390" font-size="22" font-weight="580" fill="#F7F7F7" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">C</text>
+  <path d="M341 383 L383 383 M375 388 L383 383 L375 378" stroke="#606060" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="422" cy="383" r="26" fill="#F7F7F7" stroke="#191919" stroke-width="1.6"/>
+  <text x="422" y="390" font-size="22" font-weight="580" fill="#191919" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">B</text>
+  <path d="M461 383 L503 383 M495 388 L503 383 L495 378" stroke="#606060" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="542" cy="383" r="26" fill="#F7F7F7" stroke="#191919" stroke-width="1.6"/>
+  <text x="542" y="390" font-size="22" font-weight="580" fill="#191919" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">A</text>
+  <text x="28" y="468" font-size="22" font-weight="580" fill="#191919" text-anchor="start">下一轮模型输入</text>
+  <circle cx="302" cy="461" r="26" fill="#F7F7F7" stroke="#191919" stroke-width="1.6"/>
+  <text x="302" y="468" font-size="22" font-weight="580" fill="#191919" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">A</text>
+  <path d="M341 461 L383 461 M375 466 L383 461 L375 456" stroke="#606060" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="422" cy="461" r="26" fill="#F7F7F7" stroke="#191919" stroke-width="1.6"/>
+  <text x="422" y="468" font-size="22" font-weight="580" fill="#191919" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">B</text>
+  <path d="M461 461 L503 461 M495 466 L503 461 L495 456" stroke="#606060" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+  <circle cx="542" cy="461" r="26" fill="#191919" stroke="#191919" stroke-width="1.6"/>
+  <text x="542" y="468" font-size="22" font-weight="580" fill="#F7F7F7" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">C</text>
+</svg>
