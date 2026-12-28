@@ -1,5 +1,5 @@
 ---
-title: "How CPM-o Desktop Handles a Mid-Task Correction"
+title: "How CPM-o Desktop Keeps a Stale Answer from Reaching the User"
 date: 2026-12-28T16:50:00+08:00
 draft: false
 tags: ["CPM-o Desktop", "Voice Agents", "Tool Calling"]
@@ -9,7 +9,7 @@ description: "A source-level tour of CPM-o Desktop through three timing problems
 
 [CPM-o Desktop](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/README.md) is OpenBMB’s open-source desktop agent framework for MiniCPM-o 5.5. You can talk to it, share your screen, and change your instructions while it looks up information or runs a tool.
 
-That last feature creates a timing problem. **A conversation can change direction in an instant. A task can take minutes.** If the assistant waits for a tool to finish before listening again, the user may lose the chance to correct it.
+A user asks for the weather in Beijing, then says “Make that Shanghai.” The Beijing answer may be ready before the router knows which task the correction belongs to. **CPM-o Desktop lets the background model keep working but holds the final answer until routing finishes.** The user can keep talking during that wait.
 
 ## Live conversation and background work {#architecture}
 
@@ -23,9 +23,9 @@ The desktop client captures audio and video, plays speech, and displays progress
 
 **The bridge matches each utterance to the right task.** On the way out, `interaction-bridge` decides whether to start a task or update an existing one. On the way back, it listens for notifications on a [message bus](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/services/agent-bus.ts#L121-L154) and matches them to requests by task ID. [Delegation and subscriptions](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/interaction-bridge/index.ts#L5308-L5395)
 
-The user can now make a correction before the task finishes. The task can also finish before the router has processed that correction. Which answer should the assistant give?
+Conversation and execution advance independently. The bridge has to resolve the race between a correction and a task that is about to finish.
 
-## One task, two calls {#routing}
+## A pending correction delays the final answer {#routing}
 
 > “Check the weather in Beijing.”
 >
@@ -35,7 +35,7 @@ The second request has arrived. The router is still deciding which task it belon
 
 [A test in CPM-o Desktop](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/test/delegation-router.test.ts#L542-L562) forces exactly this sequence. It stalls the router, releases the Beijing answer, then counts the results sent to the foreground. The expected count is **zero**. Once the router attaches the correction to the original task, the background model tries again. This time the foreground gets two replies. Only one contains the weather.
 
-Why two? Following the test through the code reveals three different ways of handling order. Requests arrive in sequence, tools finish at different speeds, and the connection that started a task can disappear before the answer arrives.
+Each call needs a reply. The original lookup needs to close, and the correction needs the new answer.
 
 The examples follow the TypeScript code and tests in [v0.2.74](https://github.com/OpenBMB/CPM-o-Desktop/releases/tag/v0.2.74). Timing values come from the test fixtures.
 
@@ -54,9 +54,9 @@ That explains the two replies. In the test, `modify` gets the Shanghai weather a
 
 A task already finishing or on its last round [rejects the amendment](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/index.ts#L2353-L2376). If the user pressed Stop while routing was pending, the bridge also compares the stop time with the request's arrival time. That prevents an older correction from [restarting work the user just stopped](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/interaction-bridge/index.ts#L5050-L5077).
 
-## Three tools, two orders {#tools}
+## Report progress in completion order and write results in call order {#tools}
 
-Suppose the background model requests tools A, B and C in a single turn. C finishes first. It makes sense to show that progress immediately. Should C also be the first tool result in the model's next request?
+The background model requests tools A, B and C in one turn. C finishes first. The interface can report that progress immediately while the next model request still lists the results in order A, B, C.
 
 [The parallel tools test](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/test/brain-parallel-tools.test.ts#L125-L150) gives its three mock tools delays of 150, 80 and 20 milliseconds. It checks two outputs and expects them in opposite orders.
 
@@ -64,13 +64,13 @@ Suppose the background model requests tools A, B and C in a single turn. C finis
 
 The two streams have different readers. **Users want to know what just happened. The model needs to match results to the calls it issued.** As each tool finishes, the runtime reports progress and stores the result in an array indexed by the call's original position. Once the batch settles, it writes those slots into the conversation in order. [Batch execution](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/index.ts#L4181-L4229)
 
-Which tools can run together? The [scheduler](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/tool-batches.ts#L23-L71) scans from left to right, grouping only consecutive calls eligible for parallel execution. Take a sequence of four calls that read a web page, read a file, ask the user a question, and perform a calculation. The two reads can overlap. Even though the calculator is also on the allowlist, it has to wait. The `ask_user` call occupies a segment of its own.
+The [scheduler](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/tool-batches.ts#L23-L71) scans from left to right, grouping only consecutive calls eligible for parallel execution. Take a sequence of four calls that read a web page, read a file, ask the user a question, and perform a calculation. The two reads can overlap. Even though the calculator is also on the allowlist, it has to wait. The `ask_user` call occupies a segment of its own.
 
 This version [defaults to four concurrent calls](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/constants.ts#L415-L434). For a batch that needs approvals, the runtime asks for them one at a time before starting the approved work. If one tool throws, its slot can hold a failure message while the others keep their results.
 
 The eligibility check looks at tool names and registration. It doesn't infer dependencies from arguments. Two allowed calls could still touch the same resource. Before adding a tool to that list, I'd ask whether reversing the order of completion could change the outcome.
 
-## Who gets a late result after a connection switch? {#handoff}
+## A late result reaches the new connection as a standalone event {#handoff}
 
 A long conversation eventually runs up against the model's context limit. Suppose the weather task is still running when the foreground moves from connection A to connection B. Sending the result back to `tc_000001` could now answer the wrong call.
 
@@ -103,6 +103,24 @@ Replace the weather lookup with an email. The user says “Send it to the Beijin
 2. [Abandoning a delegation call](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/interaction-bridge/index.ts#L4107-L4125) detaches the call from the task. By default, the task can continue even when no foreground call is waiting.
 3. [Cancelling the task](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/index.ts#L3105-L3166) signals the model and tools to stop, then waits for them to exit or for a grace period to expire.
 
-None of these actions recalls a delivered email. For operations such as sending, paying or deleting, I'd check the target and content against the last version the user approved immediately before the tool acts. If the outcome is uncertain, I'd check the external system's records before retrying. Those are design recommendations for the application.
+None of these actions recalls a delivered email. Stopping a task can prevent later steps, but it cannot undo an action the external service has already accepted.
 
-What I'd borrow first from this codebase is the opening test's technique. **Force the awkward timing, then check what must never happen.** Release the stale answer early and check that it stays out of the foreground. Start the slowest tool first and check that faster tools can report progress. Finish a task in the middle of a handoff and check exactly which connection gets the result.
+## Conclusion: leave room for correction before the result takes effect {#conclusion}
+
+CPM-o Desktop puts the wait in three different places. A final answer waits for a pending routing decision. Tool progress appears immediately while the model waits for the batch to settle. A background task keeps running through a handoff while a late result waits for the new connection. **Work can proceed independently until a decision could expose the user to a stale result.**
+
+That choice has costs. A correction can delay unrelated answers in the same session, and a handoff retry can pause input. I would track how often the assistant speaks a stale answer after a correction alongside how long users wait during handoffs. Judged on time to first word alone, the assistant that blurts out the Beijing forecast might win.
+
+For an assistant that operates a computer, I would move the check to the point where a tool acts. Changing an email recipient should invalidate the previous approval. Check the recipient and message against the approved version before sending. If delivery is uncertain, inspect the sent folder before retrying. These are recommendations for the execution layer. **For weather, the last chance to correct a mistake comes before speaking. For email, it comes before pressing Send.**
+
+## Q&A · Can holding an answer make the assistant feel slower? {#latency}
+
+**Yes. The team explicitly weighed that delay against the cost of answering a request the user had just corrected.** A [source comment](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/index.ts#L2183-L2188) explains the risk. If the Beijing answer goes out first, the original task may close. By the time the router recognizes “Make that Shanghai” as a correction, it may have to start another task. The user hears a stale answer and waits for a second lookup.
+
+**Only the time left on the routing decision delays submission.** Suppose routing takes 800 ms from the moment the correction arrives and the Beijing answer is ready after 300 ms. The draft waits 500 ms. If routing finishes first, there’s no extra wait at submission. Looking up the Shanghai forecast takes additional time.
+
+The team [tries rules before calling a model](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/router-config.ts#L89-L93). Clear corrections can go straight through. The earlier test deliberately stalls the router to reproduce the race. A correction in everyday use may need no model inference for routing.
+
+The [configuration comments](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/router-config.ts#L27-L31) explain the timeout budget. Routing inherits the task model by default. With extended thinking disabled, the team observed roughly 2–3 seconds per decision on GLM-5.2, so they allowed five seconds. On a faster 9B-class model they recorded a 95th percentile near one second and suggested a timeout of about two seconds. Those figures describe routing under particular configurations, not end-to-end voice latency.
+
+[If the model times out, the router falls back to rules](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/router-config.ts#L129-L134). A [single hold on a final answer](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/index.ts#L2203-L2225) also has a limit, six seconds by default. The timers can overlap. One cost remains. Until routing finishes, the system doesn't know which task the user meant to change, so another completed task in the same session may have to wait too.
