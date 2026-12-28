@@ -1,0 +1,5 @@
+{{- if and .IsPage (in .Content "<pre data-mermaid-diagram") }}
+  {{- $renderer := resources.Get "js/mermaid-diagrams.js" | minify | fingerprint }}
+  <script defer src="https://cdn.jsdelivr.net/npm/mermaid@11.12.2/dist/mermaid.min.js" integrity="sha384-1ggI9FC3CkghppRD/XCR4aD+jp4DxwXlJIW0wxhyTLNKuiZEW3c4BwcjKXl0iVAJ" crossorigin="anonymous"></script>
+  <script defer src="{{ $renderer.RelPermalink }}" integrity="{{ $renderer.Data.Integrity }}"></script>
+{{- end }}

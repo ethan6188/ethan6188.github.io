@@ -15,7 +15,22 @@ A user asks for the weather in Beijing, then says “Make that Shanghai.” The 
 
 The desktop client captures audio and video, plays speech, and displays progress. A local Node.js process connects to models, schedules tools, and manages tasks. The models can run on remote endpoints. Foreground and background describe responsibilities, independent of where the models run. [Runtime architecture](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/docs/architecture.md)
 
-![The desktop client stays in conversation with the foreground model. The bridge routes requests and corrections to the background, which reports progress and results over a message bus.](images/cpm-o-desktop/architecture-en.svg)
+```mermaid {class="cpmo-diagram"}
+flowchart TB
+    accTitle: Conversation and execution
+    accDescr: Requests flow down, progress and results flow up. The foreground stays responsive while tasks run.
+    UI([Desktop client]) <--> F(Real-time model)
+    F <-->|Direct| L(Quick tools)
+    F -->|Delegate| R(Interaction bridge)
+    R -->|Start or update| B(Task model)
+    B -.-> M(Message bus)
+    M -.-> R
+    R -.-> F
+    B --> T(Tools)
+    B --> S(Subtasks)
+    class F,B main
+    class R focus
+```
 
 **The foreground keeps listening.** The real-time model supports full-duplex audio, meaning it can hear the user while speaking. It can call lightweight tools directly or use `delegate_task` to hand off longer work and keep the conversation going.
 
@@ -41,7 +56,23 @@ The examples follow the TypeScript code and tests in [v0.2.74](https://github.co
 
 In the weather test, the first call is named `first` and the correction is named `modify`. Both need replies. Both can belong to the same task. **The task ID identifies the work. The call ID identifies the request that needs a reply.**
 
-![The assistant holds the Beijing draft while routing the correction. The second call gets the Shanghai answer and the first gets an acknowledgement.](images/cpm-o-desktop/correction-en.svg)
+```mermaid {class="cpmo-diagram"}
+sequenceDiagram
+    accTitle: One task, two calls
+    accDescr: The first call closes without a spoken answer. The second returns the Shanghai weather.
+    participant F as Foreground
+    participant R as Router
+    participant B as Task
+    F->>R: Beijing weather
+    R->>B: Start task
+    F->>R: Make it Shanghai
+    activate R
+    Note over B: Hold draft
+    R->>B: Amend task
+    deactivate R
+    B-->>F: first · Ignore draft
+    B->>F: modify · Shanghai weather
+```
 
 With delegation routing enabled, a request can start a task, amend one, answer a pending question, query progress, or cancel work. Rules can resolve some requests immediately. When the decision needs to run asynchronously, the bridge takes two precautions. [Dispatch](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/interaction-bridge/index.ts#L4869-L4912) · [Routing decisions](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/interaction-bridge/index.ts#L4987-L5013)
 
@@ -60,7 +91,20 @@ The background model requests tools A, B and C in one turn. C finishes first. Th
 
 [The parallel tools test](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/test/brain-parallel-tools.test.ts#L125-L150) gives its three mock tools delays of 150, 80 and 20 milliseconds. It checks two outputs and expects them in opposite orders.
 
-![Mock calls A, B and C report progress in completion order C, B, A. The next model request sees results in call order A, B, C.](images/cpm-o-desktop/tools-en.svg)
+```mermaid {class="cpmo-diagram"}
+flowchart TB
+    accTitle: Two orders for three tools
+    accDescr: C has the shortest delay and reports first, but still appears last in model input.
+    X([Parallel calls]) --> A(A · 150 ms)
+    X --> B(B · 80 ms)
+    X --> C(C · 20 ms)
+    A & B & C --> Y(Report on completion)
+    Y --> P([C → B → A])
+    Y -->|Batch settled| Z(Write in call order)
+    Z --> Q([A → B → C])
+    class X main
+    class C,P,Q focus
+```
 
 The two streams have different readers. **Users want to know what just happened. The model needs to match results to the calls it issued.** As each tool finishes, the runtime reports progress and stores the result in an array indexed by the call's original position. Once the batch settles, it writes those slots into the conversation in order. [Batch execution](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/index.ts#L4181-L4229)
 
@@ -78,7 +122,23 @@ Both connections can start numbering calls at `tc_000001`. Internally, the bridg
 
 We'll follow one specific path. In an audio-only MiniCPM-o session with a compatible protocol, standalone events, tool calling and two-stage prefill enabled, the runtime can prepare B ahead of time. [Eligibility check](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/interaction-bridge/index.ts#L2843-L2846)
 
-![A continues serving the user while B warms up. A task finishes during handoff. Its result waits until B takes over, then arrives as a standalone event.](images/cpm-o-desktop/handoff-en.svg)
+```mermaid {class="cpmo-diagram"}
+sequenceDiagram
+    accTitle: A result during handoff
+    accDescr: Dark cells mark the live connection. A late result is delivered to B as a standalone event.
+    participant A as Session A
+    participant R as Bridge
+    participant B as Session B
+    R->>B: Load memory
+    A-->>R: Keep talking
+    B-->>R: Ready
+    R->>A: Pause input
+    R->>B: Send delta
+    Note over R: Hold late result
+    B-->>R: Acknowledge
+    R->>A: Close
+    R->>B: Send event
+```
 
 **Warm-up.** A keeps listening and speaking. The runtime records a cursor in the transcript and initializes B with memory and tool definitions. The log entry `prefill_ready` means B is prepared. A is still in charge. [Warm-up](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/interaction-bridge/index.ts#L2859-L2906)
 
@@ -113,7 +173,9 @@ That choice has costs. A correction can delay unrelated answers in the same sess
 
 For an assistant that operates a computer, I would move the check to the point where a tool acts. Changing an email recipient should invalidate the previous approval. Check the recipient and message against the approved version before sending. If delivery is uncertain, inspect the sent folder before retrying. These are recommendations for the execution layer. **For weather, the last chance to correct a mistake comes before speaking. For email, it comes before pressing Send.**
 
-## Q&A · Can holding an answer make the assistant feel slower? {#latency}
+## Q&A {#qa}
+
+### Can holding an answer make the assistant feel slower? {#latency}
 
 **Yes. The team explicitly weighed that delay against the cost of answering a request the user had just corrected.** A [source comment](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/index.ts#L2183-L2188) explains the risk. If the Beijing answer goes out first, the original task may close. By the time the router recognizes “Make that Shanghai” as a correction, it may have to start another task. The user hears a stale answer and waits for a second lookup.
 

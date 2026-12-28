@@ -16,7 +16,22 @@ description: "从一次天气查询读懂 CPM-o Desktop 如何处理用户改口
 
 桌面客户端负责采集音视频、播放语音和展示进度。本机的 Node.js 进程负责连接模型、调度工具、管理任务。这里的“前台”和“后台”按职责划分，两边都可以接入远程模型。[运行时架构](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/docs/architecture.md)
 
-![桌面客户端与前台模型持续交互。桥接层向后台派发任务和补充指令，后台通过消息总线异步报告进度和结果。](images/cpm-o-desktop/architecture-zh.svg)
+```mermaid {class="cpmo-diagram"}
+flowchart TB
+    accTitle: 实时对话与后台任务
+    accDescr: 向下是任务请求，向上是进度和结果。前台持续听说，后台独立执行。
+    UI([桌面客户端]) <--> F(前台实时模型)
+    F <-->|直调| L(轻量工具)
+    F -->|委派| R(交互桥接层)
+    R -->|新建或修改| B(后台任务模型)
+    B -.-> M(消息总线)
+    M -.-> R
+    R -.-> F
+    B --> T(工具)
+    B --> S(子任务)
+    class F,B main
+    class R focus
+```
 
 **前台负责跟上用户。** 实时模型支持全双工交互，也就是在开口回答时仍能接收用户的声音。它可以直接调用轻量工具，也可以通过 `delegate_task` 把耗时的工作交给后台，自己继续听。
 
@@ -42,7 +57,23 @@ description: "从一次天气查询读懂 CPM-o Desktop 如何处理用户改口
 
 测试把两次调用分别命名为 `first` 和 `modify`，两者都指向同一个后台任务。**任务编号标识正在做的事，调用编号决定结果发给谁。**
 
-![天气用例的时序。前台收到改口后暂缓提交，北京的答案先到，上海的答案最终通过第二次调用返回。](images/cpm-o-desktop/correction-zh.svg)
+```mermaid {class="cpmo-diagram"}
+sequenceDiagram
+    accTitle: 一次改口，两个调用
+    accDescr: 用户改口，后台等路由完成后重算。只有第二次调用返回天气。
+    participant F as 前台
+    participant R as 路由器
+    participant B as 后台任务
+    F->>R: 查北京天气
+    R->>B: 新建任务
+    F->>R: 改成上海
+    activate R
+    Note over B: 暂缓提交
+    R->>B: 更新原任务
+    deactivate R
+    B-->>F: first · 忽略旧答复
+    B->>F: modify · 返回上海天气
+```
 
 启用委派路由后，一句话有五种去向。它可以新建任务、追加要求、回答后台的提问、查询进度，或者取消任务。规则能直接判断时就当场处理。遇到需要异步判断的请求，桥接层做了两件值得分开看的事。[路由入口](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/interaction-bridge/index.ts#L4869-L4912) · [五种决定](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/interaction-bridge/index.ts#L4987-L5013)
 
@@ -61,7 +92,20 @@ description: "从一次天气查询读懂 CPM-o Desktop 如何处理用户改口
 
 [并行工具测试](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/test/brain-parallel-tools.test.ts#L125-L150)给三个模拟工具分别设置了 150、80、20 毫秒的延时。它检查了两处输出，恰好是相反的顺序。
 
-![三个模拟工具按 A、B、C 发起，完成时按 C、B、A 报告进度，下一轮模型仍按 A、B、C 读取结果。](images/cpm-o-desktop/tools-zh.svg)
+```mermaid {class="cpmo-diagram"}
+flowchart TB
+    accTitle: 工具完成与结果写回
+    accDescr: 模拟延时依次是 150、80 和 20 毫秒。C 最早完成，在下一轮模型输入中仍排第三。
+    X([并行调用]) --> A(A · 150 ms)
+    X --> B(B · 80 ms)
+    X --> C(C · 20 ms)
+    A & B & C --> Y(按完成顺序报告进度)
+    Y --> P([C → B → A])
+    Y -->|整批结束| Z(按调用顺序写回)
+    Z --> Q([A → B → C])
+    class X main
+    class C,P,Q focus
+```
 
 这两种顺序服务于不同的读者。**用户关心刚刚发生了什么，模型需要把结果和自己发出的调用对应起来。** CPM-o Desktop 让每个工具完成时立即报告进度，同时把结果存到以原调用位置为下标的数组里。整批都有了结果，再顺着数组写入对话历史。[批次执行代码](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/index.ts#L4181-L4229)
 
@@ -79,7 +123,23 @@ description: "从一次天气查询读懂 CPM-o Desktop 如何处理用户改口
 
 下面只看一种路径。MiniCPM-o 的纯音频会话满足协议要求、支持独立事件，并开启工具调用和两阶段预热时，系统可以让 B 提前准备。[启用条件](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/interaction-bridge/index.ts#L2843-L2846)
 
-![A 继续对话，B 加载记忆。交接时后台任务完成，结果暂存，B 确认接管后通过独立事件接收结果。](images/cpm-o-desktop/handoff-zh.svg)
+```mermaid {class="cpmo-diagram"}
+sequenceDiagram
+    accTitle: 交接期间到达的结果
+    accDescr: 深色底标记服务中的连接。交接期间到达的结果在 B 接管后作为独立事件送达。
+    participant A as 连接 A
+    participant R as 桥接层
+    participant B as 连接 B
+    R->>B: 加载记忆
+    A-->>R: 继续对话
+    B-->>R: 预热就绪
+    R->>A: 暂停输入
+    R->>B: 补齐增量
+    Note over R: 暂存迟到的结果
+    B-->>R: 确认接收
+    R->>A: 关闭
+    R->>B: 发送独立事件
+```
 
 **预热。** A 继续收音和说话。系统记录当前转写读到了哪里，把已有记忆和工具定义交给 B。日志里出现 `prefill_ready`，表示 B 已经准备好，当前连接仍是 A。[预热过程](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/interaction-bridge/index.ts#L2859-L2906)
 
@@ -114,7 +174,9 @@ CPM-o Desktop 把等待放在了三个不同的位置。用户改口时，后台
 
 对于能实际操作电脑的助手，我会把同样的检查前移到工具执行前。以发邮件为例，用户修改收件人后，旧的发送确认应立即失效。发送前重新核对收件人和正文，发送结果不确定时先查发件记录，再决定是否重试。这是我对执行层的设计建议。**查天气时，最后的纠正机会在播报之前。发邮件时，它在点击发送之前。**
 
-## Q&A · 暂缓提交会让用户觉得回答变慢吗？ {#latency}
+## Q&A {#qa}
+
+### 暂缓提交会让用户觉得回答变慢吗？ {#latency}
 
 **会。团队明确考虑过这种延迟，最终选择让已经生成的答案等一等，给刚到的纠正指令留出时间。** [源码注释](https://github.com/OpenBMB/CPM-o-Desktop/blob/v0.2.74/packages/core/src/plugins/brain/index.ts#L2183-L2188)解释了原因。如果北京的答案先提交，原任务就可能已经结束。等路由器认出“改成上海”是对原任务的修改，系统可能得另开任务。用户先听到一条过时的答案，还要再等一次查询。
 
